@@ -60,7 +60,47 @@ function App() {
   const [offer, setOffer] = useState('');
   const [isRunning, setIsRunning] = useState(false);
   const [agentActivity, setAgentActivity] = useState('Agent is resting');
+  const [showTerminal, setShowTerminal] = useState(false);
+  const [terminalLogs, setTerminalLogs] = useState('');
   const isRunningRef = useRef(false);
+
+  // Audio References
+  const audioRefs = useRef({
+    dispatch: typeof Audio !== 'undefined' ? new Audio('/dispatch.mp3') : null,
+    success: typeof Audio !== 'undefined' ? new Audio('/success.mp3') : null,
+    fail: typeof Audio !== 'undefined' ? new Audio('/fail.mp3') : null,
+    save: typeof Audio !== 'undefined' ? new Audio('/save.mp3') : null
+  });
+
+  const playAudio = useCallback((type) => {
+    const audio = audioRefs.current[type];
+    if (audio) {
+      audio.currentTime = 0;
+      audio.play().catch(e => console.log('Audio playback blocked by browser:', e));
+    }
+  }, []);
+
+  // Keyboard Listener for God Mode Terminal
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.ctrlKey && e.key === '\\') {
+        setShowTerminal(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Poll terminal logs when open
+  useEffect(() => {
+    if (!showTerminal) return;
+    const interval = setInterval(() => {
+      fetch(`${API_BASE}/api/logs`)
+        .then(r => r.json())
+        .then(d => setTerminalLogs(d.logs));
+    }, 500);
+    return () => clearInterval(interval);
+  }, [showTerminal]);
 
 
   // Load initial data
@@ -85,8 +125,10 @@ function App() {
                  const logs = logData.logs.toLowerCase();
                  if (logs.includes('fatal error') || logs.includes('error:')) {
                    setAgentActivity('Agent has failed');
+                   playAudio('fail');
                  } else {
                    setAgentActivity('Agent is resting');
+                   playAudio('success');
                  }
               });
           }
@@ -110,10 +152,12 @@ function App() {
       body: JSON.stringify({ content })
     });
     setAgentActivity('Draft saved successfully');
+    playAudio('save');
     setTimeout(() => setAgentActivity('Agent is resting'), 3000);
   };
 
   const handleDispatch = async () => {
+    playAudio('dispatch');
     await handleSave(offer);
     await fetch(`${API_BASE}/api/start`, { method: 'POST' });
     setIsRunning(true);
@@ -128,6 +172,25 @@ function App() {
 
   return (
     <>
+      {/* God Mode Terminal */}
+      <AnimatePresence>
+        {showTerminal && (
+          <motion.div
+            initial={{ y: '-100%', opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: '-100%', opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 100, damping: 20 }}
+            style={styles.terminalOverlay}
+          >
+            <div style={styles.terminalHeader}>
+              <span style={{ color: '#00ff00' }}>[GOD MODE] NEURAL LINK ESTABLISHED</span>
+              <span style={{ color: '#ff3333', cursor: 'pointer' }} onClick={() => setShowTerminal(false)}>[CLOSE]</span>
+            </div>
+            <pre style={styles.terminalBody}>{terminalLogs}</pre>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <GlobeBackground isRunning={isRunning} />
 
       <motion.div 
@@ -329,6 +392,41 @@ const styles = {
     overflowY: 'auto',
     minHeight: '350px',
     whiteSpace: 'pre-wrap',
+  },
+  terminalOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    width: '100vw',
+    height: '50vh',
+    background: 'rgba(5, 5, 5, 0.95)',
+    borderBottom: '2px solid #00ff00',
+    zIndex: 9999,
+    display: 'flex',
+    flexDirection: 'column',
+    boxShadow: '0 10px 50px rgba(0, 255, 0, 0.15)',
+    backdropFilter: 'blur(15px)',
+  },
+  terminalHeader: {
+    padding: '1rem',
+    borderBottom: '1px solid rgba(0, 255, 0, 0.2)',
+    fontFamily: 'monospace',
+    fontSize: '0.8rem',
+    display: 'flex',
+    justifyContent: 'space-between',
+    letterSpacing: '0.1em',
+  },
+  terminalBody: {
+    padding: '1.5rem',
+    color: '#00ff00',
+    fontFamily: 'monospace',
+    fontSize: '0.85rem',
+    overflowY: 'auto',
+    flexGrow: 1,
+    whiteSpace: 'pre-wrap',
+    margin: 0,
+    textShadow: '0 0 5px rgba(0, 255, 0, 0.5)',
+    lineHeight: '1.5',
   },
   actionsRow: {
     padding: '0.75rem 1.5rem',
