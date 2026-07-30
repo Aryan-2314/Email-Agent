@@ -73,9 +73,16 @@ function App() {
   });
 
   const playAudio = useCallback((type) => {
+    // Stop all currently playing audio to prevent overlap
+    Object.values(audioRefs.current).forEach(audio => {
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
+      }
+    });
+
     const audio = audioRefs.current[type];
     if (audio) {
-      audio.currentTime = 0;
       audio.play().catch(e => console.log('Audio playback blocked by browser:', e));
     }
   }, []);
@@ -138,13 +145,7 @@ function App() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleSave = async (content) => {
-    setAgentActivity('Agent is running');
-    fetch(`${API_BASE}/api/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content })
-    });
+  const handleSave = async (content, silent = false) => {
     setAgentActivity('Saving...');
     await fetch(`${API_BASE}/api/offer`, {
       method: 'POST',
@@ -152,13 +153,13 @@ function App() {
       body: JSON.stringify({ content })
     });
     setAgentActivity('Draft saved successfully');
-    playAudio('save');
+    if (!silent) playAudio('save');
     setTimeout(() => setAgentActivity('Agent is resting'), 3000);
   };
 
   const handleDispatch = async () => {
     playAudio('dispatch');
-    await handleSave(offer);
+    await handleSave(offer, true); // silent save
     await fetch(`${API_BASE}/api/start`, { method: 'POST' });
     setIsRunning(true);
   };
