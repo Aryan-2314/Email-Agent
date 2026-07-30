@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A&L PROTOCOL - AI Newsletter Agent</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="scanline"></div>
+    <div class="vignette"></div>
+    
+    <div class="hud-container">
+        <!-- Top Navigation -->
+        <header class="hud-header">
+            <div class="header-left">
+                <div class="sys-status">SYS.ON // ONLINE</div>
+                <h1 class="hud-title">J.A.R.V.I.S. PROTOCOL</h1>
+                <div class="subtitle">AI AUTONOMOUS NEWSLETTER DISPATCH CORE</div>
+            </div>
+            
+            <div class="header-right">
+                <a href="https://docs.google.com/spreadsheets/d/1Zeo1nhZeJDW8tl-PTXkQLXU9T5WkU_ZXzKGzO5r9ds0/edit?usp=sharing" target="_blank" class="cyber-btn" id="db-btn">
+                    <span class="btn-text">ACCESS TARGET DATABASE (SHEETS)</span>
+                </a>
+            </div>
+        </header>
+
+        <!-- Main Interface -->
+        <main class="hud-grid">
+            
+            <!-- Left Panel: Parameters -->
+            <div class="hud-panel param-panel">
+                <div class="panel-header">
+                    <h2>// MISSION PARAMETERS (OFFER.TXT)</h2>
+                    <div class="blinking-dot"></div>
+                </div>
+                
+                <div class="panel-content">
+                    <textarea id="offerText" spellcheck="false" placeholder="Awaiting parameters..."></textarea>
+                    
+                    <div class="action-row">
+                        <span id="saveStatus" class="status-msg"></span>
+                        <button id="saveBtn" class="cyber-btn primary-btn">
+                            <span class="btn-text">SAVE PARAMETERS</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center: Reactor Core -->
+            <div class="hud-center">
+                <div class="reactor-container" id="reactorCore">
+                    <div class="reactor-ring outer-ring"></div>
+                    <div class="reactor-ring middle-ring"></div>
+                    <div class="reactor-ring inner-ring"></div>
+                    <div class="reactor-core">
+                        <div class="core-glow"></div>
+                        <div class="core-center"></div>
+                    </div>
+                    <div class="reactor-status" id="reactorStatusText">STANDBY</div>
+                </div>
+                
+                <div class="core-controls">
+                    <button id="dispatchBtn" class="cyber-btn dispatch-btn">
+                        <span class="btn-text">INITIATE PROTOCOL (START)</span>
+                    </button>
+                    <button id="stopBtn" class="cyber-btn stop-btn">
+                        <span class="btn-text">ABORT PROTOCOL (STOP)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Panel: Data Stream (Terminal) -->
+            <div class="hud-panel terminal-panel">
+                <div class="panel-header">
+                    <h2>// LIVE NEURAL FEED (AGENT.LOG)</h2>
+                    <div class="blinking-dot"></div>
+                </div>
+                
+                <div class="panel-content">
+                    <div class="terminal-window" id="terminal">
+                        [JARVIS] System standing by...
+                    </div>
+                </div>
+            </div>
+            
+        </main>
+        
+        <footer class="hud-footer">
+            <div>ANTIGRAVITY CORE v2.1 // AUTHORIZED PERSONNEL ONLY</div>
+            <div id="clock">00:00:00</div>
+        </footer>
+    </div>
+
+    <script>
+        // Clock
+        setInterval(() => {
+            document.getElementById('clock').innerText = new Date().toLocaleTimeString('en-US', { hour12: false });
+        }, 1000);
+
+        // Load Offer
+        fetch('/api/offer')
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('offerText').value = data.content;
+            });
+
+        // Save Offer
+        document.getElementById('saveBtn').addEventListener('click', () => {
+            const content = document.getElementById('offerText').value;
+            const status = document.getElementById('saveStatus');
+            
+            fetch('/api/offer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+            })
+            .then(res => res.json())
+            .then(data => {
+                status.innerText = "PARAMETERS SAVED.";
+                status.style.opacity = 1;
+                setTimeout(() => { status.style.opacity = 0; }, 3000);
+            });
+        });
+
+        // Agent Lifecycle Controls
+        const dispatchBtn = document.getElementById('dispatchBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const reactorCore = document.getElementById('reactorCore');
+        const reactorStatusText = document.getElementById('reactorStatusText');
+        
+        let isAgentRunning = false;
+
+        function updateUIState(running) {
+            isAgentRunning = running;
+            if (running) {
+                reactorCore.classList.add('active');
+                reactorStatusText.innerText = "ACTIVE";
+                reactorStatusText.style.color = "#4ade80";
+                dispatchBtn.disabled = true;
+                stopBtn.disabled = false;
+            } else {
+                reactorCore.classList.remove('active');
+                reactorStatusText.innerText = "STANDBY";
+                reactorStatusText.style.color = "#38bdf8";
+                dispatchBtn.disabled = false;
+                stopBtn.disabled = true;
+            }
+        }
+
+        dispatchBtn.addEventListener('click', () => {
+            // Save first, then dispatch
+            const content = document.getElementById('offerText').value;
+            fetch('/api/offer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+            }).then(() => {
+                fetch('/api/start', { method: 'POST' });
+                updateUIState(true);
+            });
+        });
+
+        stopBtn.addEventListener('click', () => {
+            fetch('/api/stop', { method: 'POST' });
+            updateUIState(false);
+        });
+
+        // Poll Logs and Status
+        const terminal = document.getElementById('terminal');
+        setInterval(() => {
+            // Check status
+            fetch('/api/status')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.is_running !== isAgentRunning) {
+                        updateUIState(data.is_running);
+                    }
+                });
+
+            // Update logs
+            fetch('/api/logs')
+                .then(res => res.json())
+                .then(data => {
+                    const isScrolledToBottom = terminal.scrollHeight - terminal.clientHeight <= terminal.scrollTop + 30;
+                    
+                    let formattedLogs = data.logs
+                        .replace(/\[System\]/g, '<span class="log-sys">[System]</span>')
+                        .replace(/\[Workflow\]/g, '<span class="log-workflow">[Workflow]</span>')
+                        .replace(/\[Thinking\]/g, '<span class="log-think">[Thinking]</span>')
+                        .replace(/\[Agent\]/g, '<span class="log-agent">[Agent]</span>')
+                        .replace(/\[Tool Execution\]/g, '<span class="log-tool">[Tool Execution]</span>')
+                        .replace(/\[JARVIS\]/g, '<span class="log-jarvis">[JARVIS]</span>')
+                        .replace(/Error|Exception|Fatal/gi, '<span class="log-error">$&</span>');
+                        
+                    terminal.innerHTML = formattedLogs;
+                    
+                    if (isScrolledToBottom) {
+                        terminal.scrollTop = terminal.scrollHeight;
+                    }
+                });
+        }, 1000);
+    </script>
+</body>
+</html>

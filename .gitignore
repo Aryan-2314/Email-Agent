@@ -1,0 +1,19 @@
+# Node modules
+frontend/node_modules/
+node_modules/
+
+# Python Virtual Environment
+venv/
+__pycache__/
+*.pyc
+
+# Environment variables (SUPER IMPORTANT)
+.env
+
+# Logs
+agent.log
+*.log
+
+# System files
+.DS_Store
+Thumbs.db
