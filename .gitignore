@@ -17,3 +17,10 @@ agent.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Credentials & service account keys
+service_account.json
+*credentials*.json
+
+# PDF files hidden from repository
+*.pdf
